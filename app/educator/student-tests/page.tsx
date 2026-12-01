@@ -1,102 +1,181 @@
-'use client'
+"use client";
 
-import { useState, useEffect } from 'react'
-import { Plus, ClipboardList, Users, Clock, Eye, EyeOff, ChevronRight, Shield, Trash2, MapPin, Globe, CalendarClock } from 'lucide-react'
-import Link from 'next/link'
-import Button from '@/components/ui/Button'
-import Input from '@/components/ui/Input'
-import { testScheduleError, toUtcDateTime } from '@/lib/student-test-schedule'
+import { useState, useEffect } from "react";
+import {
+  Plus,
+  ClipboardList,
+  Users,
+  Clock,
+  Eye,
+  EyeOff,
+  ChevronRight,
+  Shield,
+  Trash2,
+  MapPin,
+  Globe,
+  CalendarClock,
+} from "lucide-react";
+import Link from "next/link";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import { testScheduleError, toUtcDateTime } from "@/lib/student-test-schedule";
 
 interface StudentTest {
-  id: string; title: string; description: string | null
-  subject: string; targetClass: string; timeLimitMinutes: number
-  passScore: number; isPublished: boolean; order: number
-  createdBy: string; branchId: string | null
-  branch: { id: string; name: string } | null
-  startAt: string | null; endAt: string | null
-  _count: { questions: number; attempts: number }
+  id: string;
+  title: string;
+  description: string | null;
+  subject: string;
+  targetClass: string;
+  timeLimitMinutes: number;
+  passScore: number;
+  isPublished: boolean;
+  order: number;
+  createdBy: string;
+  branches: { id: string; name: string }[];
+  startAt: string | null;
+  endAt: string | null;
+  _count: { questions: number; attempts: number };
 }
 
-function scheduleStatus(test: { startAt: string | null; endAt: string | null }) {
-  if (!test.startAt && !test.endAt) return null
-  const now = Date.now()
-  if (test.startAt && now < new Date(test.startAt).getTime()) return { label: 'Scheduled', cls: 'bg-blue-100 text-blue-700' }
-  if (test.endAt && now > new Date(test.endAt).getTime()) return { label: 'Ended', cls: 'bg-gray-200 text-charcoal/60' }
-  return { label: 'Live now', cls: 'bg-forest/10 text-forest' }
+function scheduleStatus(test: {
+  startAt: string | null;
+  endAt: string | null;
+}) {
+  if (!test.startAt && !test.endAt) return null;
+  const now = Date.now();
+  if (test.startAt && now < new Date(test.startAt).getTime())
+    return { label: "Scheduled", cls: "bg-blue-100 text-blue-700" };
+  if (test.endAt && now > new Date(test.endAt).getTime())
+    return { label: "Ended", cls: "bg-gray-200 text-charcoal/60" };
+  return { label: "Live now", cls: "bg-forest/10 text-forest" };
 }
 
 function fmtWindow(test: { startAt: string | null; endAt: string | null }) {
-  const f = (d: string) => new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-  if (test.startAt && test.endAt) return `${f(test.startAt)} → ${f(test.endAt)}`
-  if (test.startAt) return `From ${f(test.startAt)}`
-  if (test.endAt) return `Until ${f(test.endAt)}`
-  return null
+  const f = (d: string) =>
+    new Date(d).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  if (test.startAt && test.endAt)
+    return `${f(test.startAt)} → ${f(test.endAt)}`;
+  if (test.startAt) return `From ${f(test.startAt)}`;
+  if (test.endAt) return `Until ${f(test.endAt)}`;
+  return null;
 }
 
 export default function EducatorStudentTestsPage() {
-  const [tests, setTests] = useState<StudentTest[]>([])
-  const [loading, setLoading] = useState(true)
-  const [showAdd, setShowAdd] = useState(false)
-  const [form, setForm] = useState({ title: '', description: '', subject: '', targetClass: '', timeLimitMinutes: '30', passScore: '60', startAt: '', endAt: '' })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [tests, setTests] = useState<StudentTest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    subject: "",
+    targetClass: "",
+    timeLimitMinutes: "30",
+    passScore: "60",
+    startAt: "",
+    endAt: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function load() {
-    setLoading(true)
-    const data = await fetch('/api/student-tests').then((r) => r.json())
-    setTests(Array.isArray(data) ? data : [])
-    setLoading(false)
+    setLoading(true);
+    const data = await fetch("/api/student-tests").then((r) => r.json());
+    setTests(Array.isArray(data) ? data : []);
+    setLoading(false);
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader; state is set after await
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader; state is set after await
+    load();
+  }, []);
 
   async function createTest(e: React.FormEvent) {
-    e.preventDefault()
-    const timingError = testScheduleError(form.startAt, form.endAt)
-    if (timingError) { setError(timingError); return }
-    setSaving(true)
-    setError('')
-    const res = await fetch('/api/student-tests', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, timeLimitMinutes: parseInt(form.timeLimitMinutes), passScore: parseInt(form.passScore), startAt: toUtcDateTime(form.startAt), endAt: toUtcDateTime(form.endAt) }),
-    })
-    const data = await res.json()
-    setSaving(false)
-    if (!res.ok) { setError(data.error); return }
-    setShowAdd(false)
-    setForm({ title: '', description: '', subject: '', targetClass: '', timeLimitMinutes: '30', passScore: '60', startAt: '', endAt: '' })
-    load()
+    e.preventDefault();
+    const timingError = testScheduleError(form.startAt, form.endAt);
+    if (timingError) {
+      setError(timingError);
+      return;
+    }
+    setSaving(true);
+    setError("");
+    const res = await fetch("/api/student-tests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...form,
+        timeLimitMinutes: parseInt(form.timeLimitMinutes),
+        passScore: parseInt(form.passScore),
+        startAt: toUtcDateTime(form.startAt),
+        endAt: toUtcDateTime(form.endAt),
+      }),
+    });
+    const data = await res.json();
+    setSaving(false);
+    if (!res.ok) {
+      setError(data.error);
+      return;
+    }
+    setShowAdd(false);
+    setForm({
+      title: "",
+      description: "",
+      subject: "",
+      targetClass: "",
+      timeLimitMinutes: "30",
+      passScore: "60",
+      startAt: "",
+      endAt: "",
+    });
+    load();
   }
 
   async function deleteTest(id: string) {
-    if (!confirm('Delete this test? All student attempts will also be deleted.')) return
-    await fetch(`/api/student-tests/${id}`, { method: 'DELETE' })
-    load()
+    if (
+      !confirm("Delete this test? All student attempts will also be deleted.")
+    )
+      return;
+    await fetch(`/api/student-tests/${id}`, { method: "DELETE" });
+    load();
   }
 
   async function togglePublish(test: StudentTest) {
     await fetch(`/api/student-tests/${test.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ isPublished: !test.isPublished }),
-    })
-    load()
+    });
+    load();
   }
 
-  const adminTests = tests.filter((t) => t.createdBy === 'SUPER_ADMIN' || t.createdBy === 'ADMIN')
-  const myTests = tests.filter((t) => t.createdBy === 'EDUCATOR')
+  const adminTests = tests.filter(
+    (t) => t.createdBy === "SUPER_ADMIN" || t.createdBy === "ADMIN",
+  );
+  const myTests = tests.filter((t) => t.createdBy === "EDUCATOR");
 
-  function TestCard({ test, editable }: { test: StudentTest; editable: boolean }) {
-    const sched = scheduleStatus(test)
-    const scheduleWindow = fmtWindow(test)
+  function TestCard({
+    test,
+    editable,
+  }: {
+    test: StudentTest;
+    editable: boolean;
+  }) {
+    const sched = scheduleStatus(test);
+    const scheduleWindow = fmtWindow(test);
     return (
       <div className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center gap-4">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${editable ? 'bg-midnight/5' : 'bg-forest/5'}`}>
-          {editable
-            ? <ClipboardList size={22} className="text-midnight" />
-            : <Shield size={22} className="text-forest" />}
+        <div
+          className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${editable ? "bg-midnight/5" : "bg-forest/5"}`}
+        >
+          {editable ? (
+            <ClipboardList size={22} className="text-midnight" />
+          ) : (
+            <Shield size={22} className="text-forest" />
+          )}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -106,53 +185,97 @@ export default function EducatorStudentTestsPage() {
                 <Shield size={10} /> Admin
               </span>
             )}
-            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${test.isPublished ? 'bg-forest/10 text-forest' : 'bg-amber-100 text-amber-700'}`}>
-              {test.isPublished ? 'Published' : 'Draft'}
+            <span
+              className={`text-xs px-2 py-0.5 rounded-full font-semibold ${test.isPublished ? "bg-forest/10 text-forest" : "bg-amber-100 text-amber-700"}`}
+            >
+              {test.isPublished ? "Published" : "Draft"}
             </span>
-            {sched && <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${sched.cls}`}>{sched.label}</span>}
-            {test.branch ? (
-              <span className="text-xs bg-midnight/5 text-midnight px-2 py-0.5 rounded-full flex items-center gap-1">
-                <MapPin size={10} /> {test.branch.name}
+            {sched && (
+              <span
+                className={`text-xs px-2 py-0.5 rounded-full font-semibold ${sched.cls}`}
+              >
+                {sched.label}
               </span>
-            ) : (
+            )}
+            {test.branches.length === 0 ? (
               <span className="text-xs bg-forest/5 text-forest px-2 py-0.5 rounded-full flex items-center gap-1">
                 <Globe size={10} /> All Branches
               </span>
+            ) : test.branches.length === 1 ? (
+              <span className="text-xs bg-midnight/5 text-midnight px-2 py-0.5 rounded-full flex items-center gap-1">
+                <MapPin size={10} /> {test.branches[0].name}
+              </span>
+            ) : (
+              <span
+                className="text-xs bg-midnight/5 text-midnight px-2 py-0.5 rounded-full flex items-center gap-1"
+                title={test.branches.map((b) => b.name).join(", ")}
+              >
+                <MapPin size={10} /> {test.branches.length} campuses
+              </span>
             )}
-            {test.targetClass && <span className="text-xs bg-midnight/5 text-midnight px-2 py-0.5 rounded-full">Class {test.targetClass}</span>}
-            {test.subject && <span className="text-xs bg-olive/10 text-olive px-2 py-0.5 rounded-full">{test.subject}</span>}
+            {test.targetClass && (
+              <span className="text-xs bg-midnight/5 text-midnight px-2 py-0.5 rounded-full">
+                Class {test.targetClass}
+              </span>
+            )}
+            {test.subject && (
+              <span className="text-xs bg-olive/10 text-olive px-2 py-0.5 rounded-full">
+                {test.subject}
+              </span>
+            )}
           </div>
-          {test.description && <p className="text-sm text-charcoal/60 mt-0.5 truncate">{test.description}</p>}
+          {test.description && (
+            <p className="text-sm text-charcoal/60 mt-0.5 truncate">
+              {test.description}
+            </p>
+          )}
           <div className="flex items-center gap-4 mt-1.5 text-xs text-charcoal/50">
-            <span className="flex items-center gap-1"><ClipboardList size={11} /> {test._count.questions} questions</span>
-            <span className="flex items-center gap-1"><Clock size={11} /> {test.timeLimitMinutes} min</span>
-            <span className="flex items-center gap-1"><Users size={11} /> {test._count.attempts} attempts</span>
+            <span className="flex items-center gap-1">
+              <ClipboardList size={11} /> {test._count.questions} questions
+            </span>
+            <span className="flex items-center gap-1">
+              <Clock size={11} /> {test.timeLimitMinutes} min
+            </span>
+            <span className="flex items-center gap-1">
+              <Users size={11} /> {test._count.attempts} attempts
+            </span>
             <span>Pass: {test.passScore}%</span>
-            {scheduleWindow && <span className="flex items-center gap-1"><CalendarClock size={11} /> {scheduleWindow}</span>}
+            {scheduleWindow && (
+              <span className="flex items-center gap-1">
+                <CalendarClock size={11} /> {scheduleWindow}
+              </span>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {editable && (
             <>
-              <button onClick={() => togglePublish(test)}
+              <button
+                onClick={() => togglePublish(test)}
                 className="p-2 rounded-lg hover:bg-gray-100 text-charcoal/40 hover:text-charcoal transition-colors"
-                title={test.isPublished ? 'Unpublish' : 'Publish'}>
+                title={test.isPublished ? "Unpublish" : "Publish"}
+              >
                 {test.isPublished ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
-              <button onClick={() => deleteTest(test.id)}
-                className="p-2 rounded-lg hover:bg-red-50 text-charcoal/40 hover:text-red-600 transition-colors" title="Delete test">
+              <button
+                onClick={() => deleteTest(test.id)}
+                className="p-2 rounded-lg hover:bg-red-50 text-charcoal/40 hover:text-red-600 transition-colors"
+                title="Delete test"
+              >
                 <Trash2 size={16} />
               </button>
             </>
           )}
           <Link href={`/educator/student-tests/${test.id}`}>
-            <button className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${editable ? 'bg-midnight text-white hover:bg-midnight/80' : 'bg-forest/10 text-forest hover:bg-forest/20 border border-forest/20'}`}>
-              {editable ? 'Edit' : 'View'} <ChevronRight size={14} />
+            <button
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${editable ? "bg-midnight text-white hover:bg-midnight/80" : "bg-forest/10 text-forest hover:bg-forest/20 border border-forest/20"}`}
+            >
+              {editable ? "Edit" : "View"} <ChevronRight size={14} />
             </button>
           </Link>
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -162,9 +285,14 @@ export default function EducatorStudentTestsPage() {
           <h1 className="text-2xl font-bold text-midnight flex items-center gap-2">
             <ClipboardList size={24} /> Student Tests
           </h1>
-          <p className="text-sm text-charcoal/60 mt-0.5">{adminTests.length} from admin · {myTests.length} created by you</p>
+          <p className="text-sm text-charcoal/60 mt-0.5">
+            {adminTests.length} from admin · {myTests.length} created by you
+          </p>
         </div>
-        <Button onClick={() => setShowAdd(true)} className="flex items-center gap-2">
+        <Button
+          onClick={() => setShowAdd(true)}
+          className="flex items-center gap-2"
+        >
           <Plus size={15} /> Create Test
         </Button>
       </div>
@@ -172,47 +300,127 @@ export default function EducatorStudentTestsPage() {
       {showAdd && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-bold text-midnight mb-4">Create Test</h2>
+            <h2 className="text-lg font-bold text-midnight mb-4">
+              Create Test
+            </h2>
             <form onSubmit={createTest} className="flex flex-col gap-3">
-              <Input label="Test Title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required />
-              <Input label="Description" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
+              <Input
+                label="Test Title"
+                value={form.title}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, title: e.target.value }))
+                }
+                required
+              />
+              <Input
+                label="Description"
+                value={form.description}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, description: e.target.value }))
+                }
+              />
               <div className="grid grid-cols-2 gap-3">
-                <Input label="Subject" placeholder="e.g. Science" value={form.subject} onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))} />
-                <Input label="Target Class" placeholder="e.g. 10" value={form.targetClass} onChange={(e) => setForm((f) => ({ ...f, targetClass: e.target.value }))} />
+                <Input
+                  label="Subject"
+                  placeholder="e.g. Science"
+                  value={form.subject}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, subject: e.target.value }))
+                  }
+                />
+                <Input
+                  label="Target Class"
+                  placeholder="e.g. 10"
+                  value={form.targetClass}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, targetClass: e.target.value }))
+                  }
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-sm font-semibold text-charcoal">Time Limit (min)</label>
-                  <input type="number" min="5" max="180" required value={form.timeLimitMinutes}
-                    onChange={(e) => setForm((f) => ({ ...f, timeLimitMinutes: e.target.value }))}
-                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight" />
+                  <label className="text-sm font-semibold text-charcoal">
+                    Time Limit (min)
+                  </label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="180"
+                    required
+                    value={form.timeLimitMinutes}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        timeLimitMinutes: e.target.value,
+                      }))
+                    }
+                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight"
+                  />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-sm font-semibold text-charcoal">Pass Score (%)</label>
-                  <input type="number" min="0" max="100" value={form.passScore}
-                    onChange={(e) => setForm((f) => ({ ...f, passScore: e.target.value }))}
-                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight" />
+                  <label className="text-sm font-semibold text-charcoal">
+                    Pass Score (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={form.passScore}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, passScore: e.target.value }))
+                    }
+                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight"
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-sm font-semibold text-charcoal">Opens at</label>
-                  <input type="datetime-local" value={form.startAt}
-                    onChange={(e) => setForm((f) => ({ ...f, startAt: e.target.value }))}
-                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight" />
+                  <label className="text-sm font-semibold text-charcoal">
+                    Opens at
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.startAt}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, startAt: e.target.value }))
+                    }
+                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight"
+                  />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-sm font-semibold text-charcoal">Closes at</label>
-                  <input type="datetime-local" value={form.endAt}
-                    onChange={(e) => setForm((f) => ({ ...f, endAt: e.target.value }))}
-                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight" />
+                  <label className="text-sm font-semibold text-charcoal">
+                    Closes at
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={form.endAt}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, endAt: e.target.value }))
+                    }
+                    className="px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-midnight"
+                  />
                 </div>
               </div>
-              <p className="text-xs text-charcoal/40 -mt-2">Leave blank to keep it live all the time. Students can only attempt it inside this window.</p>
-              {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+              <p className="text-xs text-charcoal/40 -mt-2">
+                Leave blank to keep it live all the time. Students can only
+                attempt it inside this window.
+              </p>
+              {error && (
+                <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">
+                  {error}
+                </p>
+              )}
               <div className="flex gap-3 mt-2">
-                <Button type="button" onClick={() => setShowAdd(false)} className="flex-1 bg-gray-100 text-charcoal hover:bg-gray-200">Cancel</Button>
-                <Button type="submit" loading={saving} className="flex-1">Create</Button>
+                <Button
+                  type="button"
+                  onClick={() => setShowAdd(false)}
+                  className="flex-1 bg-gray-100 text-charcoal hover:bg-gray-200"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" loading={saving} className="flex-1">
+                  Create
+                </Button>
               </div>
             </form>
           </div>
@@ -231,10 +439,14 @@ export default function EducatorStudentTestsPage() {
               <div className="flex items-center gap-2 mb-3">
                 <Shield size={16} className="text-forest" />
                 <h2 className="font-bold text-midnight">Scheduled by Admin</h2>
-                <span className="text-xs text-charcoal/40 bg-gray-100 px-2 py-0.5 rounded-full">All locations · {adminTests.length} tests</span>
+                <span className="text-xs text-charcoal/40 bg-gray-100 px-2 py-0.5 rounded-full">
+                  All locations · {adminTests.length} tests
+                </span>
               </div>
               <div className="flex flex-col gap-3">
-                {adminTests.map((test) => <TestCard key={test.id} test={test} editable={false} />)}
+                {adminTests.map((test) => (
+                  <TestCard key={test.id} test={test} editable={false} />
+                ))}
               </div>
             </div>
           )}
@@ -244,15 +456,25 @@ export default function EducatorStudentTestsPage() {
             <div className="flex items-center gap-2 mb-3">
               <ClipboardList size={16} className="text-midnight" />
               <h2 className="font-bold text-midnight">My Tests</h2>
-              <span className="text-xs text-charcoal/40 bg-gray-100 px-2 py-0.5 rounded-full">Created by you · {myTests.length} tests</span>
+              <span className="text-xs text-charcoal/40 bg-gray-100 px-2 py-0.5 rounded-full">
+                Created by you · {myTests.length} tests
+              </span>
             </div>
             <div className="flex flex-col gap-3">
-              {myTests.map((test) => <TestCard key={test.id} test={test} editable={true} />)}
+              {myTests.map((test) => (
+                <TestCard key={test.id} test={test} editable={true} />
+              ))}
               {myTests.length === 0 && (
                 <div className="text-center py-10 border-2 border-dashed border-gray-200 rounded-2xl text-charcoal/40">
-                  <ClipboardList size={32} className="mx-auto mb-2 opacity-30" />
+                  <ClipboardList
+                    size={32}
+                    className="mx-auto mb-2 opacity-30"
+                  />
                   <p className="text-sm">No tests created yet.</p>
-                  <button onClick={() => setShowAdd(true)} className="mt-2 text-xs text-midnight font-semibold underline underline-offset-2">
+                  <button
+                    onClick={() => setShowAdd(true)}
+                    className="mt-2 text-xs text-midnight font-semibold underline underline-offset-2"
+                  >
                     Create your first test
                   </button>
                 </div>
@@ -262,5 +484,5 @@ export default function EducatorStudentTestsPage() {
         </div>
       )}
     </div>
-  )
+  );
 }

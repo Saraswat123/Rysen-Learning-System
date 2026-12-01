@@ -27,6 +27,7 @@ model Branch {
   users           User[]
   students        Student[]
   studentTests    StudentTest[]
+  studentTestsAllowed StudentTest[] @relation("StudentTestBranches")
   resources       Resource[]
   programs        Program[]        @relation("ProgramBranches")
   studentPrograms StudentProgram[]
@@ -311,6 +312,11 @@ model StudentTest {
   createdBy        String          @default("ADMIN")
   branchId         String?
   branch           Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  // Campuses this test applies to. Empty = every campus (same convention as
+  // Program.branches). branchId/branch above stay as the single-campus
+  // legacy path (educator-created tests, and any record never migrated to
+  // the m2m) — read access always checks `branches` first.
+  branches         Branch[]        @relation("StudentTestBranches")
   createdAt        DateTime        @default(now())
   // Schedule window — gates student-side visibility/access only. Null = always
   // live (old behavior, nothing published before this breaks). Admin/educator

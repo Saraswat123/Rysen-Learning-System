@@ -1,21 +1,26 @@
 // Idempotent schema migrations applied by POST /api/admin/migrate. Each entry's
 // `check` returns a row when the change is already in place (or, with `invert`,
 // when it is still needed).
-export type Migration = { label: string; check: string; sql: string; invert?: boolean }
+export type Migration = {
+  label: string;
+  check: string;
+  sql: string;
+  invert?: boolean;
+};
 
 export const MIGRATIONS: Migration[] = [
   {
-    label: 'Question.docGroupId',
+    label: "Question.docGroupId",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Question' AND column_name='docGroupId'`,
     sql: `ALTER TABLE "Question" ADD COLUMN IF NOT EXISTS "docGroupId" TEXT`,
   },
   {
-    label: 'Stage.weeks',
+    label: "Stage.weeks",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Stage' AND column_name='weeks'`,
     sql: `ALTER TABLE "Stage" ADD COLUMN IF NOT EXISTS "weeks" JSONB NOT NULL DEFAULT '[]'`,
   },
   {
-    label: 'Program table',
+    label: "Program table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='Program'`,
     sql: `CREATE TABLE IF NOT EXISTS "Program" (
       "id" TEXT PRIMARY KEY,
@@ -28,30 +33,30 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Stage.programId',
+    label: "Stage.programId",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Stage' AND column_name='programId'`,
     sql: `ALTER TABLE "Stage" ADD COLUMN IF NOT EXISTS "programId" TEXT REFERENCES "Program"("id") ON DELETE SET NULL`,
   },
   {
-    label: 'Stage.number unique constraint drop',
+    label: "Stage.number unique constraint drop",
     check: `SELECT 1 FROM information_schema.table_constraints WHERE constraint_name='Stage_number_key' AND table_name='Stage'`,
     sql: `ALTER TABLE "Stage" DROP CONSTRAINT IF EXISTS "Stage_number_key"`,
     // This one: if constraint EXISTS we run the drop. Invert check logic below.
     invert: true,
   },
   {
-    label: 'Default Orientation Program seed',
+    label: "Default Orientation Program seed",
     check: `SELECT 1 FROM "Program" WHERE "id" = 'default-orientation'`,
     sql: `INSERT INTO "Program" ("id","name","description","isPublished","applicableTo","order","createdAt")
           VALUES ('default-orientation','Orientation Program','The core 5-stage teacher orientation',true,'BOTH',0,NOW())`,
   },
   {
-    label: 'Assign existing stages to Orientation Program',
+    label: "Assign existing stages to Orientation Program",
     check: `SELECT 1 FROM "Stage" WHERE "programId" IS NULL LIMIT 1`,
     sql: `UPDATE "Stage" SET "programId" = 'default-orientation' WHERE "programId" IS NULL`,
   },
   {
-    label: 'ProgramEnrollment table',
+    label: "ProgramEnrollment table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='ProgramEnrollment'`,
     sql: `CREATE TABLE IF NOT EXISTS "ProgramEnrollment" (
       "id" TEXT PRIMARY KEY,
@@ -62,7 +67,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Auto-enroll existing educators in Orientation Program',
+    label: "Auto-enroll existing educators in Orientation Program",
     check: `SELECT 1 FROM "ProgramEnrollment" WHERE "programId" = 'default-orientation' LIMIT 1`,
     sql: `INSERT INTO "ProgramEnrollment" ("id","userId","programId","enrolledAt")
           SELECT gen_random_uuid()::text, u."id", 'default-orientation', NOW()
@@ -73,7 +78,7 @@ export const MIGRATIONS: Migration[] = [
           )`,
   },
   {
-    label: 'Student table',
+    label: "Student table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='Student'`,
     sql: `CREATE TABLE IF NOT EXISTS "Student" (
       "id" TEXT PRIMARY KEY,
@@ -87,7 +92,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'StudentSession table',
+    label: "StudentSession table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='StudentSession'`,
     sql: `CREATE TABLE IF NOT EXISTS "StudentSession" (
       "id" TEXT PRIMARY KEY,
@@ -98,7 +103,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'StudentTest table',
+    label: "StudentTest table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='StudentTest'`,
     sql: `CREATE TABLE IF NOT EXISTS "StudentTest" (
       "id" TEXT PRIMARY KEY,
@@ -114,7 +119,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'StudentQuestion table',
+    label: "StudentQuestion table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='StudentQuestion'`,
     sql: `CREATE TABLE IF NOT EXISTS "StudentQuestion" (
       "id" TEXT PRIMARY KEY,
@@ -131,17 +136,17 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'StudentTest.createdBy column',
+    label: "StudentTest.createdBy column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='StudentTest' AND column_name='createdBy'`,
     sql: `ALTER TABLE "StudentTest" ADD COLUMN IF NOT EXISTS "createdBy" TEXT NOT NULL DEFAULT 'ADMIN'`,
   },
   {
-    label: 'StudentTest.branchId column',
+    label: "StudentTest.branchId column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='StudentTest' AND column_name='branchId'`,
     sql: `ALTER TABLE "StudentTest" ADD COLUMN IF NOT EXISTS "branchId" TEXT REFERENCES "Branch"("id") ON DELETE SET NULL`,
   },
   {
-    label: 'StudentAttempt table',
+    label: "StudentAttempt table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='StudentAttempt'`,
     sql: `CREATE TABLE IF NOT EXISTS "StudentAttempt" (
       "id" TEXT PRIMARY KEY,
@@ -155,7 +160,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'TaskGroup table',
+    label: "TaskGroup table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='TaskGroup'`,
     sql: `CREATE TABLE IF NOT EXISTS "TaskGroup" (
       "id" TEXT PRIMARY KEY,
@@ -167,7 +172,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Task table',
+    label: "Task table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='Task'`,
     sql: `CREATE TABLE IF NOT EXISTS "Task" (
       "id" TEXT PRIMARY KEY,
@@ -182,7 +187,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'SubTask table',
+    label: "SubTask table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='SubTask'`,
     sql: `CREATE TABLE IF NOT EXISTS "SubTask" (
       "id" TEXT PRIMARY KEY,
@@ -193,7 +198,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'TaskResource table',
+    label: "TaskResource table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='TaskResource'`,
     sql: `CREATE TABLE IF NOT EXISTS "TaskResource" (
       "id" TEXT PRIMARY KEY,
@@ -205,7 +210,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'TaskAssignment table',
+    label: "TaskAssignment table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='TaskAssignment'`,
     sql: `CREATE TABLE IF NOT EXISTS "TaskAssignment" (
       "id" TEXT PRIMARY KEY,
@@ -217,7 +222,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'SubTaskProgress table',
+    label: "SubTaskProgress table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='SubTaskProgress'`,
     sql: `CREATE TABLE IF NOT EXISTS "SubTaskProgress" (
       "id" TEXT PRIMARY KEY,
@@ -229,7 +234,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'TaskComment table',
+    label: "TaskComment table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='TaskComment'`,
     sql: `CREATE TABLE IF NOT EXISTS "TaskComment" (
       "id" TEXT PRIMARY KEY,
@@ -240,7 +245,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Notification table',
+    label: "Notification table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='Notification'`,
     sql: `CREATE TABLE IF NOT EXISTS "Notification" (
       "id" TEXT PRIMARY KEY,
@@ -254,27 +259,27 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Task.notes column',
+    label: "Task.notes column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Task' AND column_name='notes'`,
     sql: `ALTER TABLE "Task" ADD COLUMN IF NOT EXISTS "notes" TEXT`,
   },
   {
-    label: 'SubTask.deadline column',
+    label: "SubTask.deadline column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='SubTask' AND column_name='deadline'`,
     sql: `ALTER TABLE "SubTask" ADD COLUMN IF NOT EXISTS "deadline" TIMESTAMP(3)`,
   },
   {
-    label: 'TaskResource.description column',
+    label: "TaskResource.description column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='TaskResource' AND column_name='description'`,
     sql: `ALTER TABLE "TaskResource" ADD COLUMN IF NOT EXISTS "description" TEXT`,
   },
   {
-    label: 'User.phone column',
+    label: "User.phone column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='User' AND column_name='phone'`,
     sql: `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "phone" TEXT`,
   },
   {
-    label: 'EducatorGroup table',
+    label: "EducatorGroup table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='EducatorGroup'`,
     sql: `CREATE TABLE IF NOT EXISTS "EducatorGroup" (
       "id" TEXT PRIMARY KEY,
@@ -285,7 +290,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'EducatorGroupMember table',
+    label: "EducatorGroupMember table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='EducatorGroupMember'`,
     sql: `CREATE TABLE IF NOT EXISTS "EducatorGroupMember" (
       "id" TEXT PRIMARY KEY,
@@ -296,7 +301,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Resource table',
+    label: "Resource table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='Resource'`,
     sql: `CREATE TABLE IF NOT EXISTS "Resource" (
       "id" TEXT PRIMARY KEY,
@@ -313,22 +318,22 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Task.visibility',
+    label: "Task.visibility",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Task' AND column_name='visibility'`,
     sql: `ALTER TABLE "Task" ADD COLUMN IF NOT EXISTS "visibility" TEXT NOT NULL DEFAULT 'ALL_ADMINS'`,
   },
   {
-    label: 'Resource.url nullable',
+    label: "Resource.url nullable",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Resource' AND column_name='url' AND is_nullable='YES'`,
     sql: `ALTER TABLE "Resource" ALTER COLUMN "url" DROP NOT NULL`,
   },
   {
-    label: 'Resource.groupId column',
+    label: "Resource.groupId column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Resource' AND column_name='groupId'`,
     sql: `ALTER TABLE "Resource" ADD COLUMN IF NOT EXISTS "groupId" TEXT REFERENCES "EducatorGroup"("id") ON DELETE SET NULL`,
   },
   {
-    label: 'GroupMessage table',
+    label: "GroupMessage table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='GroupMessage'`,
     sql: `CREATE TABLE IF NOT EXISTS "GroupMessage" (
       "id" TEXT PRIMARY KEY,
@@ -339,22 +344,22 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'User.password column',
+    label: "User.password column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='User' AND column_name='password'`,
     sql: `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "password" TEXT`,
   },
   {
-    label: 'User.passwordSetAt column',
+    label: "User.passwordSetAt column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='User' AND column_name='passwordSetAt'`,
     sql: `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "passwordSetAt" TIMESTAMP(3)`,
   },
   {
-    label: 'User.avatarUrl column',
+    label: "User.avatarUrl column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='User' AND column_name='avatarUrl'`,
     sql: `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "avatarUrl" TEXT`,
   },
   {
-    label: 'Drop legacy fixed-KRA EducatorRating table',
+    label: "Drop legacy fixed-KRA EducatorRating table",
     // Needed only while the legacy kra1 column exists. Without `invert` this ran on
     // every migrate call against the CURRENT table and wiped all ratings.
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='EducatorRating' AND column_name='kra1'`,
@@ -366,7 +371,7 @@ export const MIGRATIONS: Migration[] = [
     END $$`,
   },
   {
-    label: 'RecognitionCategory table',
+    label: "RecognitionCategory table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='RecognitionCategory'`,
     sql: `CREATE TABLE IF NOT EXISTS "RecognitionCategory" (
       "id" TEXT PRIMARY KEY,
@@ -376,7 +381,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'RatingCriterion table',
+    label: "RatingCriterion table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='RatingCriterion'`,
     sql: `CREATE TABLE IF NOT EXISTS "RatingCriterion" (
       "id" TEXT PRIMARY KEY,
@@ -388,7 +393,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'EducatorRating table (dynamic criteria)',
+    label: "EducatorRating table (dynamic criteria)",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='EducatorRating'`,
     sql: `CREATE TABLE IF NOT EXISTS "EducatorRating" (
       "id" TEXT PRIMARY KEY,
@@ -406,7 +411,7 @@ export const MIGRATIONS: Migration[] = [
     )`,
   },
   {
-    label: 'Seed STEM recognition category (5 KRAs, hackathon removed)',
+    label: "Seed STEM recognition category (5 KRAs, hackathon removed)",
     check: `SELECT 1 FROM "RecognitionCategory" WHERE name = 'STEM Educators'`,
     sql: `
       INSERT INTO "RecognitionCategory" ("id", "name", "groupId")
@@ -432,17 +437,17 @@ export const MIGRATIONS: Migration[] = [
     `,
   },
   {
-    label: 'Student.pinHash column',
+    label: "Student.pinHash column",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='Student' AND column_name='pinHash'`,
     sql: `ALTER TABLE "Student" ADD COLUMN IF NOT EXISTS "pinHash" TEXT`,
   },
   {
-    label: 'RateLimit table',
+    label: "RateLimit table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='RateLimit'`,
     sql: `CREATE TABLE IF NOT EXISTS "RateLimit" ("key" TEXT PRIMARY KEY, "count" INTEGER NOT NULL, "resetAt" TIMESTAMP(3) NOT NULL)`,
   },
   {
-    label: 'EducatorRating.ratedById nullable, ON DELETE SET NULL',
+    label: "EducatorRating.ratedById nullable, ON DELETE SET NULL",
     check: `SELECT 1 FROM information_schema.columns WHERE table_name='EducatorRating' AND column_name='ratedById' AND is_nullable='NO'`,
     invert: true,
     sql: `DO $$ BEGIN
@@ -453,77 +458,77 @@ export const MIGRATIONS: Migration[] = [
     END $$`,
   },
   {
-    label: 'Index StudentAttempt_studentId_completedAt_idx',
+    label: "Index StudentAttempt_studentId_completedAt_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='StudentAttempt_studentId_completedAt_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "StudentAttempt_studentId_completedAt_idx" ON "StudentAttempt" ("studentId", "completedAt")`,
   },
   {
-    label: 'Index StudentAttempt_testId_idx',
+    label: "Index StudentAttempt_testId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='StudentAttempt_testId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "StudentAttempt_testId_idx" ON "StudentAttempt" ("testId")`,
   },
   {
-    label: 'Index Student_branchId_isActive_idx',
+    label: "Index Student_branchId_isActive_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='Student_branchId_isActive_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "Student_branchId_isActive_idx" ON "Student" ("branchId", "isActive")`,
   },
   {
-    label: 'Index User_branchId_role_idx',
+    label: "Index User_branchId_role_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='User_branchId_role_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "User_branchId_role_idx" ON "User" ("branchId", "role")`,
   },
   {
-    label: 'Index Notification_userId_createdAt_idx',
+    label: "Index Notification_userId_createdAt_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='Notification_userId_createdAt_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "Notification_userId_createdAt_idx" ON "Notification" ("userId", "createdAt")`,
   },
   {
-    label: 'Index GroupMessage_groupId_createdAt_idx',
+    label: "Index GroupMessage_groupId_createdAt_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='GroupMessage_groupId_createdAt_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "GroupMessage_groupId_createdAt_idx" ON "GroupMessage" ("groupId", "createdAt")`,
   },
   {
-    label: 'Index StageProgress_stageId_idx',
+    label: "Index StageProgress_stageId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='StageProgress_stageId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "StageProgress_stageId_idx" ON "StageProgress" ("stageId")`,
   },
   {
-    label: 'Index TaskAssignment_userId_idx',
+    label: "Index TaskAssignment_userId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='TaskAssignment_userId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "TaskAssignment_userId_idx" ON "TaskAssignment" ("userId")`,
   },
   {
-    label: 'Index Task_createdAt_idx',
+    label: "Index Task_createdAt_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='Task_createdAt_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "Task_createdAt_idx" ON "Task" ("createdAt")`,
   },
   {
-    label: 'Index Session_userId_idx',
+    label: "Index Session_userId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='Session_userId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "Session_userId_idx" ON "Session" ("userId")`,
   },
   {
-    label: 'Index StudentSession_studentId_idx',
+    label: "Index StudentSession_studentId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='StudentSession_studentId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "StudentSession_studentId_idx" ON "StudentSession" ("studentId")`,
   },
   {
-    label: 'Index EducatorGroupMember_userId_idx',
+    label: "Index EducatorGroupMember_userId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='EducatorGroupMember_userId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "EducatorGroupMember_userId_idx" ON "EducatorGroupMember" ("userId")`,
   },
   {
-    label: 'Index TextResponse_questionId_idx',
+    label: "Index TextResponse_questionId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='TextResponse_questionId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "TextResponse_questionId_idx" ON "TextResponse" ("questionId")`,
   },
   {
-    label: 'Index StudentTest_branchId_idx',
+    label: "Index StudentTest_branchId_idx",
     check: `SELECT 1 FROM pg_indexes WHERE indexname='StudentTest_branchId_idx'`,
     sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "StudentTest_branchId_idx" ON "StudentTest" ("branchId")`,
   },
   {
-    label: 'StudentProgramContent table',
+    label: "StudentProgramContent table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='StudentProgramContent'`,
     sql: `CREATE TABLE IF NOT EXISTS "StudentProgramContent" (
       "id" TEXT PRIMARY KEY,
@@ -539,7 +544,7 @@ export const MIGRATIONS: Migration[] = [
       ON "StudentProgramContent"("programId", "order");`,
   },
   {
-    label: 'StudentProgramEnrollment table',
+    label: "StudentProgramEnrollment table",
     check: `SELECT 1 FROM information_schema.tables WHERE table_name='StudentProgramEnrollment'`,
     sql: `CREATE TABLE IF NOT EXISTS "StudentProgramEnrollment" (
       "id" TEXT PRIMARY KEY,
@@ -551,4 +556,31 @@ export const MIGRATIONS: Migration[] = [
     CREATE INDEX IF NOT EXISTS "StudentProgramEnrollment_programId_idx"
       ON "StudentProgramEnrollment"("programId");`,
   },
-]
+  {
+    label: "_StudentTestBranches join table",
+    check: `SELECT 1 FROM information_schema.tables WHERE table_name='_StudentTestBranches'`,
+    sql: `CREATE TABLE IF NOT EXISTS "_StudentTestBranches" (
+      "A" TEXT NOT NULL REFERENCES "Branch"("id") ON DELETE CASCADE,
+      "B" TEXT NOT NULL REFERENCES "StudentTest"("id") ON DELETE CASCADE,
+      CONSTRAINT "_StudentTestBranches_AB_pkey" PRIMARY KEY ("A", "B")
+    );
+    CREATE INDEX IF NOT EXISTS "_StudentTestBranches_B_index" ON "_StudentTestBranches"("B");`,
+  },
+  {
+    // Backfill: every test that already had a single campus gets that one campus
+    // in the new join table, so existing tests keep showing to exactly the same
+    // campus once the app starts reading `branches` instead of `branchId`.
+    label: "Backfill StudentTest.branches from legacy branchId",
+    // A row here means there's still a legacy-scoped test not yet in the join
+    // table — the opposite of every "does this column/table exist" check above.
+    invert: true,
+    check: `SELECT 1 FROM "StudentTest" st
+      WHERE st."branchId" IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM "_StudentTestBranches" j WHERE j."B" = st."id" AND j."A" = st."branchId")
+      LIMIT 1`,
+    sql: `INSERT INTO "_StudentTestBranches" ("A", "B")
+      SELECT st."branchId", st."id" FROM "StudentTest" st
+      WHERE st."branchId" IS NOT NULL
+      ON CONFLICT DO NOTHING`,
+  },
+];
