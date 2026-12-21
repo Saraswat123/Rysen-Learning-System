@@ -214,11 +214,6 @@ export default function EducatorDashboard() {
 
   const checkedIn = todaysReports.some((r) => r.type === "MORNING");
   const checkedOut = todaysReports.some((r) => r.type === "END_OF_DAY");
-  const checkinStatus = !checkedIn
-    ? "Not checked in yet"
-    : !checkedOut
-      ? "Checked in — check out pending"
-      : "Day complete";
 
   return (
     <div>
@@ -268,30 +263,57 @@ export default function EducatorDashboard() {
         </p>
       </div>
 
-      {/* Daily Check-in — the first thing an educator does to start the day */}
-      <Link href="/educator/daily-report">
-        <div
-          className={`mb-4 rounded-2xl p-5 flex items-center gap-4 transition-colors cursor-pointer group ${
-            checkedOut
-              ? "bg-emerald-50 border border-emerald-100"
-              : checkedIn
-                ? "bg-gold/10 border border-gold/30"
-                : "bg-teal/10 border border-teal/30 hover:bg-teal/15"
-          }`}
+      {/* Daily Check-in / Check-out — the first and last thing an educator does each day */}
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <Link
+          href={
+            checkedIn
+              ? "/educator/daily-report"
+              : "/educator/daily-report?open=MORNING"
+          }
         >
-          <div className="w-12 h-12 rounded-xl bg-teal flex items-center justify-center flex-shrink-0">
-            <CalendarCheck size={22} className="text-white" />
+          <div
+            className={`rounded-2xl p-4 flex flex-col items-center gap-1.5 text-center transition-colors cursor-pointer ${
+              checkedIn
+                ? "bg-emerald-50 border border-emerald-100"
+                : "bg-teal/10 border border-teal/30 hover:bg-teal/15"
+            }`}
+          >
+            <CalendarCheck
+              size={22}
+              className={checkedIn ? "text-emerald-600" : "text-teal"}
+            />
+            <span className="font-bold text-midnight text-sm">Check-in</span>
+            <span className="text-xs text-charcoal/50">
+              {checkedIn ? "Done" : "Start your day"}
+            </span>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-bold text-midnight">Daily Check-in</p>
-            <p className="text-sm text-charcoal/60">{checkinStatus}</p>
+        </Link>
+        <Link
+          href={
+            checkedOut
+              ? "/educator/daily-report"
+              : "/educator/daily-report?open=END_OF_DAY"
+          }
+        >
+          <div
+            className={`rounded-2xl p-4 flex flex-col items-center gap-1.5 text-center transition-colors cursor-pointer ${
+              checkedOut
+                ? "bg-emerald-50 border border-emerald-100"
+                : "bg-gold/10 border border-gold/30 hover:bg-gold/15"
+            }`}
+          >
+            <CalendarCheck
+              size={22}
+              className={checkedOut ? "text-emerald-600" : "text-gold"}
+            />
+            <span className="font-bold text-midnight text-sm">Check-out</span>
+            <span className="text-xs text-charcoal/50">
+              {checkedOut ? "Done" : "End your day"}
+            </span>
           </div>
-          <ChevronRight
-            size={20}
-            className="text-charcoal/30 group-hover:text-charcoal/60 transition-colors flex-shrink-0"
-          />
-        </div>
-      </Link>
+        </Link>
+      </div>
 
       {/* Rysen AI — one tap to the assistant, right where the educator already is */}
       <Link href="/educator/ai-assistant">

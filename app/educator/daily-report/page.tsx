@@ -324,6 +324,14 @@ export default function DailyReportPage() {
       for (const r of todays as FiledReport[]) byType[r.type] = r;
       setFiled(byType);
       setLoaded(true);
+
+      const requested = new URLSearchParams(window.location.search).get("open");
+      if (
+        (requested === "MORNING" || requested === "END_OF_DAY") &&
+        !byType[requested]
+      ) {
+        setActive(requested);
+      }
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Failed to load");
     }
