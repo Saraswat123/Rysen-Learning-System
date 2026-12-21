@@ -21,7 +21,7 @@ async function compute() {
     include: {
       educator: { select: { name: true } },
       branch: { select: { name: true } },
-      subject: { select: { name: true } },
+      subject: { select: { id: true, name: true } },
     },
     orderBy: [{ date: "asc" }],
   });

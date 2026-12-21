@@ -574,12 +574,13 @@ enum DailyReportAnswerKind {
 // educator picks when filing a daily report — replaces typing it free-text
 // in WhatsApp every day.
 model DailyReportSubject {
-  id        String        @id @default(cuid())
+  id        String                @id @default(cuid())
   name      String
-  isActive  Boolean       @default(true)
-  order     Int           @default(0)
-  createdAt DateTime      @default(now())
+  isActive  Boolean               @default(true)
+  order     Int                   @default(0)
+  createdAt DateTime              @default(now())
   reports   DailyReport[]
+  questions DailyReportQuestion[]
 }
 
 // Admin-defined question bank per report type (Morning / End-of-Day), same
@@ -590,9 +591,15 @@ model DailyReportQuestion {
   label     String
   kind      DailyReportAnswerKind @default(YES_NO)
   options   Json                  @default("[]") // string[] — choices when kind = MCQ
+  // Null = applies to every subject (same convention as empty StudentTest.branches).
+  // Set = this question only shows for that one subject's check-in/check-out.
+  subjectId String?
+  subject   DailyReportSubject?   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   order     Int                   @default(0)
   isActive  Boolean               @default(true)
   createdAt DateTime              @default(now())
+
+  @@index([subjectId])
 }
 
 // One submission = one check-in (MORNING) or check-out (END_OF_DAY) for one

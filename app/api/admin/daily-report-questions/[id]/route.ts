@@ -22,6 +22,7 @@ export async function PUT(
     label?: string;
     kind?: DailyReportAnswerKind;
     options?: string[];
+    subjectId?: string | null;
     isActive?: boolean;
     order?: number;
   };
@@ -30,6 +31,7 @@ export async function PUT(
   if (body.kind !== undefined) data.kind = body.kind;
   if (body.options !== undefined)
     data.options = body.options.filter((o) => o.trim());
+  if (body.subjectId !== undefined) data.subjectId = body.subjectId || null;
   if (body.isActive !== undefined) data.isActive = body.isActive;
   if (body.order !== undefined) data.order = body.order;
 

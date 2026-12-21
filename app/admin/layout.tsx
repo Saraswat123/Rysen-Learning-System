@@ -154,7 +154,7 @@ export default function AdminLayout({
       const d = await r.json();
       setUser(d.user);
       // Run migration once per browser session; skip if already done
-      if (!sessionStorage.getItem("rysen_migrated_v34")) {
+      if (!sessionStorage.getItem("rysen_migrated_v35")) {
         try {
           const ac = new AbortController();
           const t = setTimeout(() => ac.abort(), 12000);
@@ -164,7 +164,7 @@ export default function AdminLayout({
           });
           clearTimeout(t);
         } catch {}
-        sessionStorage.setItem("rysen_migrated_v34", "1");
+        sessionStorage.setItem("rysen_migrated_v35", "1");
       }
       setReady(true);
     });

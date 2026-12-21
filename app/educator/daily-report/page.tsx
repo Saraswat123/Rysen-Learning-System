@@ -50,12 +50,10 @@ function emptyLesson(): Lesson {
 function ReportForm({
   type,
   subjects,
-  questions,
   onFiled,
 }: {
   type: ReportType;
   subjects: Subject[];
-  questions: Question[];
   onFiled: (r: FiledReport) => void;
 }) {
   const [subjectId, setSubjectId] = useState("");
@@ -63,6 +61,24 @@ function ReportForm({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [questions, setQuestions] = useState<Question[]>([]);
+
+  // Each subject can have its own question set (admin-scoped per subject),
+  // plus whatever applies to every subject — re-fetch whenever the
+  // educator changes the subject, not just once on mount.
+  useEffect(() => {
+    let ignore = false;
+    const params = new URLSearchParams({ type, activeOnly: "1" });
+    if (subjectId) params.set("subjectId", subjectId);
+    fetch(`/api/admin/daily-report-questions?${params}`)
+      .then((r) => r.json())
+      .then((qs) => {
+        if (!ignore) setQuestions(qs);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [type, subjectId]);
 
   function updateLesson(i: number, patch: Partial<Lesson>) {
     setLessons((prev) =>
@@ -339,8 +355,6 @@ function FiledSummary({ report }: { report: FiledReport }) {
 
 export default function DailyReportPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [morningQuestions, setMorningQuestions] = useState<Question[]>([]);
-  const [eodQuestions, setEodQuestions] = useState<Question[]>([]);
   const [filed, setFiled] = useState<Record<ReportType, FiledReport | null>>({
     MORNING: null,
     END_OF_DAY: null,
@@ -359,17 +373,11 @@ export default function DailyReportPage() {
     setLoadError("");
     try {
       const today = new Date().toISOString().slice(0, 10);
-      const [s, mq, eq, todays] = await Promise.all([
+      const [s, todays] = await Promise.all([
         getJson("/api/admin/daily-report-subjects"),
-        getJson("/api/admin/daily-report-questions?type=MORNING&activeOnly=1"),
-        getJson(
-          "/api/admin/daily-report-questions?type=END_OF_DAY&activeOnly=1",
-        ),
         getJson(`/api/daily-reports?from=${today}&to=${today}`),
       ]);
       setSubjects(s);
-      setMorningQuestions(mq);
-      setEodQuestions(eq);
       const byType: Record<ReportType, FiledReport | null> = {
         MORNING: null,
         END_OF_DAY: null,
@@ -455,7 +463,6 @@ export default function DailyReportPage() {
         <ReportForm
           type="MORNING"
           subjects={subjects}
-          questions={morningQuestions}
           onFiled={(r) => {
             setFiled((prev) => ({ ...prev, MORNING: r }));
             setActive(null);
@@ -471,7 +478,6 @@ export default function DailyReportPage() {
         <ReportForm
           type="END_OF_DAY"
           subjects={subjects}
-          questions={eodQuestions}
           onFiled={(r) => {
             setFiled((prev) => ({ ...prev, END_OF_DAY: r }));
             setActive(null);

@@ -27,6 +27,7 @@ interface Question {
   label: string;
   kind: AnswerKind;
   options: string[];
+  subjectId: string | null;
   isActive: boolean;
   order: number;
 }
@@ -140,12 +141,15 @@ function SubjectsTab({
 
 function QuestionsTab({
   questions,
+  subjects,
   reload,
 }: {
   questions: Question[];
+  subjects: Subject[];
   reload: () => void;
 }) {
   const [type, setType] = useState<ReportType>("MORNING");
+  const [subjectId, setSubjectId] = useState("");
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<AnswerKind>("YES_NO");
   const [optionsText, setOptionsText] = useState("");
@@ -160,6 +164,7 @@ function QuestionsTab({
         type,
         label,
         kind,
+        subjectId: subjectId || null,
         options: optionsText
           .split(",")
           .map((o) => o.trim())
@@ -199,6 +204,18 @@ function QuestionsTab({
           <option value="MORNING">Morning report</option>
           <option value="END_OF_DAY">End-of-day report</option>
         </select>
+        <select
+          value={subjectId}
+          onChange={(e) => setSubjectId(e.target.value)}
+          className="rounded-xl border border-gray-200 px-3 py-2"
+        >
+          <option value="">All subjects</option>
+          {subjects.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} only
+            </option>
+          ))}
+        </select>
         <input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
@@ -230,56 +247,77 @@ function QuestionsTab({
         </button>
       </div>
 
-      {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => (
-        <div key={t}>
-          <h3 className="font-semibold text-charcoal/70 mb-2">
-            {t === "MORNING" ? "Morning report" : "End-of-day report"}
-          </h3>
-          <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
-            {questions
-              .filter((q) => q.type === t)
-              .map((q) => (
-                <div
-                  key={q.id}
-                  className="flex items-center justify-between px-4 py-3"
-                >
-                  <div>
-                    <span
-                      className={
-                        q.isActive ? "" : "text-charcoal/40 line-through"
-                      }
-                    >
-                      {q.label}
-                    </span>
-                    <span className="ml-2 text-xs text-charcoal/40">
-                      {q.kind === "YES_NO"
-                        ? "Yes/No"
-                        : q.kind === "MCQ"
-                          ? `MCQ: ${q.options.join(", ")}`
-                          : "Text"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => toggleActive(q)}
-                      className="text-xs font-semibold text-teal"
-                    >
-                      {q.isActive ? "Deactivate" : "Activate"}
-                    </button>
-                    <button onClick={() => remove(q.id)}>
-                      <Trash2 size={16} className="text-charcoal/40" />
-                    </button>
+      {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => {
+        const groups: { key: string; label: string; qs: Question[] }[] = [
+          {
+            key: "ALL",
+            label: "All subjects",
+            qs: questions.filter((q) => q.type === t && !q.subjectId),
+          },
+          ...subjects.map((s) => ({
+            key: s.id,
+            label: `${s.name} only`,
+            qs: questions.filter((q) => q.type === t && q.subjectId === s.id),
+          })),
+        ];
+        return (
+          <div key={t}>
+            <h3 className="font-semibold text-charcoal/70 mb-2">
+              {t === "MORNING" ? "Morning report" : "End-of-day report"}
+            </h3>
+            <div className="space-y-3">
+              {groups.map((g) => (
+                <div key={g.key}>
+                  <p className="text-xs font-semibold text-charcoal/40 uppercase tracking-wide mb-1">
+                    {g.label}
+                  </p>
+                  <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
+                    {g.qs.map((q) => (
+                      <div
+                        key={q.id}
+                        className="flex items-center justify-between px-4 py-3"
+                      >
+                        <div>
+                          <span
+                            className={
+                              q.isActive ? "" : "text-charcoal/40 line-through"
+                            }
+                          >
+                            {q.label}
+                          </span>
+                          <span className="ml-2 text-xs text-charcoal/40">
+                            {q.kind === "YES_NO"
+                              ? "Yes/No"
+                              : q.kind === "MCQ"
+                                ? `MCQ: ${q.options.join(", ")}`
+                                : "Text"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => toggleActive(q)}
+                            className="text-xs font-semibold text-teal"
+                          >
+                            {q.isActive ? "Deactivate" : "Activate"}
+                          </button>
+                          <button onClick={() => remove(q.id)}>
+                            <Trash2 size={16} className="text-charcoal/40" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {g.qs.length === 0 && (
+                      <p className="px-4 py-4 text-center text-xs text-charcoal/30">
+                        No questions here yet.
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
-            {questions.filter((q) => q.type === t).length === 0 && (
-              <p className="px-4 py-6 text-center text-sm text-charcoal/40">
-                No questions yet.
-              </p>
-            )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -465,7 +503,11 @@ export default function AdminDailyCheckinPage() {
         <SubjectsTab subjects={subjects} reload={reload} />
       )}
       {tab === "questions" && (
-        <QuestionsTab questions={questions} reload={reload} />
+        <QuestionsTab
+          questions={questions}
+          subjects={subjects}
+          reload={reload}
+        />
       )}
       {tab === "reports" && (
         <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100 overflow-x-auto">

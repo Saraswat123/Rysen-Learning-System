@@ -684,4 +684,10 @@ export const MIGRATIONS: Migration[] = [
       (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Class/Chapter Updated', 'YES_NO', '[]', 8),
       (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Video Topic Taught — Covered Curriculum', 'YES_NO', '[]', 9)`,
   },
+  {
+    label: "DailyReportQuestion.subjectId column",
+    check: `SELECT 1 FROM information_schema.columns WHERE table_name='DailyReportQuestion' AND column_name='subjectId'`,
+    sql: `ALTER TABLE "DailyReportQuestion" ADD COLUMN IF NOT EXISTS "subjectId" TEXT REFERENCES "DailyReportSubject"("id") ON DELETE CASCADE;
+    CREATE INDEX IF NOT EXISTS "DailyReportQuestion_subjectId_idx" ON "DailyReportQuestion"("subjectId")`,
+  },
 ];

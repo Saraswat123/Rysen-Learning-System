@@ -51,10 +51,15 @@ type ReportForSummary = {
   answers: unknown;
   educator: { name: string };
   branch: { name: string } | null;
-  subject: { name: string } | null;
+  subject: { id: string; name: string } | null;
 };
 
-type QuestionForSummary = { id: string; label: string; kind: string };
+type QuestionForSummary = {
+  id: string;
+  label: string;
+  kind: string;
+  subjectId: string | null;
+};
 
 function formatAnswer(kind: string, value: unknown): string {
   if (value === undefined || value === null || value === "") return "—";
@@ -69,8 +74,12 @@ export function buildWeeklySummaryText(
   questions: QuestionForSummary[],
 ): string {
   const { start, end } = previousWeekBounds(new Date());
-  const byQuestion = (type: DailyReportType) =>
-    questions.filter((q) => (q as unknown as { type: string }).type === type);
+  const byQuestion = (type: DailyReportType, subjectId: string | null) =>
+    questions.filter(
+      (q) =>
+        (q as unknown as { type: string }).type === type &&
+        (q.subjectId === null || q.subjectId === subjectId),
+    );
 
   const byBranch = new Map<string, ReportForSummary[]>();
   for (const r of reports) {
@@ -114,7 +123,7 @@ export function buildWeeklySummaryText(
             if (l.text) lines.push(`        ${l.grade}: ${l.text}`);
           }
           const answers = (r.answers ?? {}) as Record<string, unknown>;
-          for (const q of byQuestion(r.type)) {
+          for (const q of byQuestion(r.type, r.subject?.id ?? null)) {
             lines.push(
               `        ${q.label}: ${formatAnswer(q.kind, answers[q.id])}`,
             );

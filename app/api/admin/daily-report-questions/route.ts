@@ -20,10 +20,16 @@ export async function GET(req: NextRequest) {
 
   const type = req.nextUrl.searchParams.get("type") as DailyReportType | null;
   const activeOnly = req.nextUrl.searchParams.get("activeOnly") === "1";
+  // subjectId given (educator filling a form for that subject): return
+  // questions that apply to every subject (subjectId null) PLUS ones scoped
+  // to this subject. No subjectId (admin managing the question bank): return
+  // everything, so admin can see and edit each subject's own set.
+  const subjectId = req.nextUrl.searchParams.get("subjectId");
   const questions = await db.dailyReportQuestion.findMany({
     where: {
       ...(type ? { type } : {}),
       ...(activeOnly ? { isActive: true } : {}),
+      ...(subjectId ? { OR: [{ subjectId: null }, { subjectId }] } : {}),
     },
     orderBy: { order: "asc" },
   });
@@ -40,6 +46,7 @@ export async function POST(req: NextRequest) {
     label: string;
     kind?: DailyReportAnswerKind;
     options?: string[];
+    subjectId?: string | null;
   };
   if (!body.type || !body.label?.trim()) {
     return NextResponse.json(
@@ -48,8 +55,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const subjectId = body.subjectId || null;
   const maxOrder = await db.dailyReportQuestion.aggregate({
-    where: { type: body.type },
+    where: { type: body.type, subjectId },
     _max: { order: true },
   });
   const question = await db.dailyReportQuestion.create({
@@ -61,6 +69,7 @@ export async function POST(req: NextRequest) {
         body.kind === DailyReportAnswerKind.MCQ
           ? (body.options ?? []).filter((o) => o.trim())
           : [],
+      subjectId,
       order: (maxOrder._max.order ?? -1) + 1,
     },
   });
