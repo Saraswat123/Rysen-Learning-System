@@ -54,13 +54,16 @@ type Tab = "reports" | "subjects" | "questions";
 
 function SubjectsTab({
   subjects,
+  questions,
   reload,
 }: {
   subjects: Subject[];
+  questions: Question[];
   reload: () => void;
 }) {
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   async function add() {
     if (!name.trim()) return;
@@ -85,7 +88,12 @@ function SubjectsTab({
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this subject?")) return;
+    if (
+      !confirm(
+        "Delete this subject? Its own check-in/check-out questions will be deleted too.",
+      )
+    )
+      return;
     await fetch(`/api/admin/daily-report-subjects/${id}`, { method: "DELETE" });
     reload();
   }
@@ -109,24 +117,54 @@ function SubjectsTab({
       </div>
       <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
         {subjects.map((s) => (
-          <div
-            key={s.id}
-            className="flex items-center justify-between px-4 py-3"
-          >
-            <span className={s.isActive ? "" : "text-charcoal/40 line-through"}>
-              {s.name}
-            </span>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => toggleActive(s)}
-                className="text-xs font-semibold text-teal"
+          <div key={s.id}>
+            <button
+              type="button"
+              onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
+              className="w-full flex items-center justify-between px-4 py-3 text-left"
+            >
+              <span
+                className={s.isActive ? "" : "text-charcoal/40 line-through"}
               >
-                {s.isActive ? "Deactivate" : "Activate"}
-              </button>
-              <button onClick={() => remove(s.id)}>
-                <Trash2 size={16} className="text-charcoal/40" />
-              </button>
-            </div>
+                {s.name}
+                <span className="ml-2 text-xs text-charcoal/40">
+                  {questions.filter((q) => q.subjectId === s.id).length}{" "}
+                  question
+                  {questions.filter((q) => q.subjectId === s.id).length === 1
+                    ? ""
+                    : "s"}{" "}
+                  — tap to {expandedId === s.id ? "close" : "manage"}
+                </span>
+              </span>
+              <div className="flex items-center gap-3">
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleActive(s);
+                  }}
+                  className="text-xs font-semibold text-teal"
+                >
+                  {s.isActive ? "Deactivate" : "Activate"}
+                </span>
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    remove(s.id);
+                  }}
+                >
+                  <Trash2 size={16} className="text-charcoal/40" />
+                </span>
+              </div>
+            </button>
+            {expandedId === s.id && (
+              <div className="px-4 pb-4 bg-gray-50/60">
+                <SubjectQuestionsPanel
+                  subjectId={s.id}
+                  questions={questions.filter((q) => q.subjectId === s.id)}
+                  reload={reload}
+                />
+              </div>
+            )}
           </div>
         ))}
         {subjects.length === 0 && (
@@ -139,17 +177,16 @@ function SubjectsTab({
   );
 }
 
-function QuestionsTab({
+function SubjectQuestionsPanel({
+  subjectId,
   questions,
-  subjects,
   reload,
 }: {
+  subjectId: string;
   questions: Question[];
-  subjects: Subject[];
   reload: () => void;
 }) {
   const [type, setType] = useState<ReportType>("MORNING");
-  const [subjectId, setSubjectId] = useState("");
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<AnswerKind>("YES_NO");
   const [optionsText, setOptionsText] = useState("");
@@ -164,7 +201,7 @@ function QuestionsTab({
         type,
         label,
         kind,
-        subjectId: subjectId || null,
+        subjectId,
         options: optionsText
           .split(",")
           .map((o) => o.trim())
@@ -194,7 +231,160 @@ function QuestionsTab({
   }
 
   return (
+    <div className="space-y-4 pt-1" onClick={(e) => e.stopPropagation()}>
+      <div className="flex flex-wrap gap-2 items-center">
+        <select
+          value={type}
+          onChange={(e) => setType(e.target.value as ReportType)}
+          className="rounded-xl border border-gray-200 px-3 py-2 bg-white"
+        >
+          <option value="MORNING">Check-in</option>
+          <option value="END_OF_DAY">Check-out</option>
+        </select>
+        <input
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder="Question label"
+          className="flex-1 min-w-[180px] rounded-xl border border-gray-200 px-3 py-2 bg-white"
+        />
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value as AnswerKind)}
+          className="rounded-xl border border-gray-200 px-3 py-2 bg-white"
+        >
+          <option value="YES_NO">Yes / No</option>
+          <option value="TEXT">Free text / Remark</option>
+          <option value="MCQ">MCQ</option>
+        </select>
+        {kind === "MCQ" && (
+          <input
+            value={optionsText}
+            onChange={(e) => setOptionsText(e.target.value)}
+            placeholder="Options, comma separated"
+            className="flex-1 min-w-[220px] rounded-xl border border-gray-200 px-3 py-2 bg-white"
+          />
+        )}
+        <button
+          onClick={add}
+          className="rounded-xl bg-midnight px-4 py-2 text-white font-semibold flex items-center gap-1"
+        >
+          <Plus size={16} /> Add
+        </button>
+      </div>
+
+      {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => (
+        <div key={t}>
+          <p className="text-xs font-semibold text-charcoal/40 uppercase tracking-wide mb-1">
+            {t === "MORNING" ? "Check-in" : "Check-out"}
+          </p>
+          <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white">
+            {questions
+              .filter((q) => q.type === t)
+              .map((q) => (
+                <div
+                  key={q.id}
+                  className="flex items-center justify-between px-4 py-3"
+                >
+                  <div>
+                    <span
+                      className={
+                        q.isActive ? "" : "text-charcoal/40 line-through"
+                      }
+                    >
+                      {q.label}
+                    </span>
+                    <span className="ml-2 text-xs text-charcoal/40">
+                      {q.kind === "YES_NO"
+                        ? "Yes/No"
+                        : q.kind === "MCQ"
+                          ? `MCQ: ${q.options.join(", ")}`
+                          : "Text"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => toggleActive(q)}
+                      className="text-xs font-semibold text-teal"
+                    >
+                      {q.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <button onClick={() => remove(q.id)}>
+                      <Trash2 size={16} className="text-charcoal/40" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            {questions.filter((q) => q.type === t).length === 0 && (
+              <p className="px-4 py-4 text-center text-xs text-charcoal/30">
+                No questions here yet.
+              </p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuestionsTab({
+  questions,
+  reload,
+}: {
+  questions: Question[];
+  reload: () => void;
+}) {
+  const [type, setType] = useState<ReportType>("MORNING");
+  const [label, setLabel] = useState("");
+  const [kind, setKind] = useState<AnswerKind>("YES_NO");
+  const [optionsText, setOptionsText] = useState("");
+
+  async function add() {
+    if (!label.trim()) return;
+    if (kind === "MCQ" && !optionsText.trim()) return;
+    await fetch("/api/admin/daily-report-questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type,
+        label,
+        kind,
+        subjectId: null,
+        options: optionsText
+          .split(",")
+          .map((o) => o.trim())
+          .filter(Boolean),
+      }),
+    });
+    setLabel("");
+    setOptionsText("");
+    reload();
+  }
+
+  async function toggleActive(q: Question) {
+    await fetch(`/api/admin/daily-report-questions/${q.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !q.isActive }),
+    });
+    reload();
+  }
+
+  async function remove(id: string) {
+    if (!confirm("Delete this question?")) return;
+    await fetch(`/api/admin/daily-report-questions/${id}`, {
+      method: "DELETE",
+    });
+    reload();
+  }
+
+  const globalQuestions = questions.filter((q) => !q.subjectId);
+
+  return (
     <div className="space-y-6">
+      <p className="text-sm text-charcoal/50">
+        Questions added here apply to every subject. To add a question for just
+        one subject (e.g. only STEM), open that subject in the Subjects tab.
+      </p>
       <div className="flex flex-wrap gap-2 items-center">
         <select
           value={type}
@@ -203,18 +393,6 @@ function QuestionsTab({
         >
           <option value="MORNING">Morning report</option>
           <option value="END_OF_DAY">End-of-day report</option>
-        </select>
-        <select
-          value={subjectId}
-          onChange={(e) => setSubjectId(e.target.value)}
-          className="rounded-xl border border-gray-200 px-3 py-2"
-        >
-          <option value="">All subjects</option>
-          {subjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} only
-            </option>
-          ))}
         </select>
         <input
           value={label}
@@ -247,77 +425,56 @@ function QuestionsTab({
         </button>
       </div>
 
-      {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => {
-        const groups: { key: string; label: string; qs: Question[] }[] = [
-          {
-            key: "ALL",
-            label: "All subjects",
-            qs: questions.filter((q) => q.type === t && !q.subjectId),
-          },
-          ...subjects.map((s) => ({
-            key: s.id,
-            label: `${s.name} only`,
-            qs: questions.filter((q) => q.type === t && q.subjectId === s.id),
-          })),
-        ];
-        return (
-          <div key={t}>
-            <h3 className="font-semibold text-charcoal/70 mb-2">
-              {t === "MORNING" ? "Morning report" : "End-of-day report"}
-            </h3>
-            <div className="space-y-3">
-              {groups.map((g) => (
-                <div key={g.key}>
-                  <p className="text-xs font-semibold text-charcoal/40 uppercase tracking-wide mb-1">
-                    {g.label}
-                  </p>
-                  <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
-                    {g.qs.map((q) => (
-                      <div
-                        key={q.id}
-                        className="flex items-center justify-between px-4 py-3"
-                      >
-                        <div>
-                          <span
-                            className={
-                              q.isActive ? "" : "text-charcoal/40 line-through"
-                            }
-                          >
-                            {q.label}
-                          </span>
-                          <span className="ml-2 text-xs text-charcoal/40">
-                            {q.kind === "YES_NO"
-                              ? "Yes/No"
-                              : q.kind === "MCQ"
-                                ? `MCQ: ${q.options.join(", ")}`
-                                : "Text"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => toggleActive(q)}
-                            className="text-xs font-semibold text-teal"
-                          >
-                            {q.isActive ? "Deactivate" : "Activate"}
-                          </button>
-                          <button onClick={() => remove(q.id)}>
-                            <Trash2 size={16} className="text-charcoal/40" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {g.qs.length === 0 && (
-                      <p className="px-4 py-4 text-center text-xs text-charcoal/30">
-                        No questions here yet.
-                      </p>
-                    )}
+      {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => (
+        <div key={t}>
+          <h3 className="font-semibold text-charcoal/70 mb-2">
+            {t === "MORNING" ? "Morning report" : "End-of-day report"}
+          </h3>
+          <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
+            {globalQuestions
+              .filter((q) => q.type === t)
+              .map((q) => (
+                <div
+                  key={q.id}
+                  className="flex items-center justify-between px-4 py-3"
+                >
+                  <div>
+                    <span
+                      className={
+                        q.isActive ? "" : "text-charcoal/40 line-through"
+                      }
+                    >
+                      {q.label}
+                    </span>
+                    <span className="ml-2 text-xs text-charcoal/40">
+                      {q.kind === "YES_NO"
+                        ? "Yes/No"
+                        : q.kind === "MCQ"
+                          ? `MCQ: ${q.options.join(", ")}`
+                          : "Text"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => toggleActive(q)}
+                      className="text-xs font-semibold text-teal"
+                    >
+                      {q.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <button onClick={() => remove(q.id)}>
+                      <Trash2 size={16} className="text-charcoal/40" />
+                    </button>
                   </div>
                 </div>
               ))}
-            </div>
+            {globalQuestions.filter((q) => q.type === t).length === 0 && (
+              <p className="px-4 py-6 text-center text-sm text-charcoal/40">
+                No questions yet.
+              </p>
+            )}
           </div>
-        );
-      })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -500,14 +657,14 @@ export default function AdminDailyCheckinPage() {
       </div>
 
       {tab === "subjects" && (
-        <SubjectsTab subjects={subjects} reload={reload} />
-      )}
-      {tab === "questions" && (
-        <QuestionsTab
-          questions={questions}
+        <SubjectsTab
           subjects={subjects}
+          questions={questions}
           reload={reload}
         />
+      )}
+      {tab === "questions" && (
+        <QuestionsTab questions={questions} reload={reload} />
       )}
       {tab === "reports" && (
         <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100 overflow-x-auto">
