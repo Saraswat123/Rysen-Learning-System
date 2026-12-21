@@ -63,19 +63,30 @@ function SubjectsTab({
 }) {
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   async function add() {
     if (!name.trim()) return;
     setAdding(true);
-    await fetch("/api/admin/daily-report-subjects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    setName("");
-    setAdding(false);
-    reload();
+    setError("");
+    try {
+      const res = await fetch("/api/admin/daily-report-subjects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      setName("");
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to add subject");
+    } finally {
+      setAdding(false);
+    }
   }
 
   async function toggleActive(s: Subject) {
@@ -110,11 +121,12 @@ function SubjectsTab({
         <button
           onClick={add}
           disabled={adding}
-          className="rounded-xl bg-midnight px-4 py-2 text-white font-semibold flex items-center gap-1"
+          className="rounded-xl bg-midnight px-4 py-2 text-white font-semibold flex items-center gap-1 disabled:opacity-50"
         >
           <Plus size={16} /> Add
         </button>
       </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
         {subjects.map((s) => (
           <div key={s.id}>
@@ -190,27 +202,37 @@ function SubjectQuestionsPanel({
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<AnswerKind>("YES_NO");
   const [optionsText, setOptionsText] = useState("");
+  const [error, setError] = useState("");
 
   async function add() {
     if (!label.trim()) return;
     if (kind === "MCQ" && !optionsText.trim()) return;
-    await fetch("/api/admin/daily-report-questions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type,
-        label,
-        kind,
-        subjectId,
-        options: optionsText
-          .split(",")
-          .map((o) => o.trim())
-          .filter(Boolean),
-      }),
-    });
-    setLabel("");
-    setOptionsText("");
-    reload();
+    setError("");
+    try {
+      const res = await fetch("/api/admin/daily-report-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          label,
+          kind,
+          subjectId,
+          options: optionsText
+            .split(",")
+            .map((o) => o.trim())
+            .filter(Boolean),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      setLabel("");
+      setOptionsText("");
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to add question");
+    }
   }
 
   async function toggleActive(q: Question) {
@@ -271,6 +293,7 @@ function SubjectQuestionsPanel({
           <Plus size={16} /> Add
         </button>
       </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
       {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => (
         <div key={t}>
@@ -337,27 +360,37 @@ function QuestionsTab({
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<AnswerKind>("YES_NO");
   const [optionsText, setOptionsText] = useState("");
+  const [error, setError] = useState("");
 
   async function add() {
     if (!label.trim()) return;
     if (kind === "MCQ" && !optionsText.trim()) return;
-    await fetch("/api/admin/daily-report-questions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type,
-        label,
-        kind,
-        subjectId: null,
-        options: optionsText
-          .split(",")
-          .map((o) => o.trim())
-          .filter(Boolean),
-      }),
-    });
-    setLabel("");
-    setOptionsText("");
-    reload();
+    setError("");
+    try {
+      const res = await fetch("/api/admin/daily-report-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          label,
+          kind,
+          subjectId: null,
+          options: optionsText
+            .split(",")
+            .map((o) => o.trim())
+            .filter(Boolean),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      setLabel("");
+      setOptionsText("");
+      reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to add question");
+    }
   }
 
   async function toggleActive(q: Question) {
@@ -424,6 +457,7 @@ function QuestionsTab({
           <Plus size={16} /> Add
         </button>
       </div>
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
       {(["MORNING", "END_OF_DAY"] as ReportType[]).map((t) => (
         <div key={t}>
