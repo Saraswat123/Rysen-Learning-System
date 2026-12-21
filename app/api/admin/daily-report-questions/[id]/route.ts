@@ -21,12 +21,15 @@ export async function PUT(
   const body = (await req.json()) as {
     label?: string;
     kind?: DailyReportAnswerKind;
+    options?: string[];
     isActive?: boolean;
     order?: number;
   };
   const data: Record<string, unknown> = {};
   if (body.label !== undefined) data.label = body.label.trim();
   if (body.kind !== undefined) data.kind = body.kind;
+  if (body.options !== undefined)
+    data.options = body.options.filter((o) => o.trim());
   if (body.isActive !== undefined) data.isActive = body.isActive;
   if (body.order !== undefined) data.order = body.order;
 

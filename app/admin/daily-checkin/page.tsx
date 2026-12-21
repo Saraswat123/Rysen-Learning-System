@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 type ReportType = "MORNING" | "END_OF_DAY";
-type AnswerKind = "YES_NO" | "TEXT";
+type AnswerKind = "YES_NO" | "TEXT" | "MCQ";
 
 interface Subject {
   id: string;
@@ -26,6 +26,7 @@ interface Question {
   type: ReportType;
   label: string;
   kind: AnswerKind;
+  options: string[];
   isActive: boolean;
   order: number;
 }
@@ -147,15 +148,26 @@ function QuestionsTab({
   const [type, setType] = useState<ReportType>("MORNING");
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<AnswerKind>("YES_NO");
+  const [optionsText, setOptionsText] = useState("");
 
   async function add() {
     if (!label.trim()) return;
+    if (kind === "MCQ" && !optionsText.trim()) return;
     await fetch("/api/admin/daily-report-questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type, label, kind }),
+      body: JSON.stringify({
+        type,
+        label,
+        kind,
+        options: optionsText
+          .split(",")
+          .map((o) => o.trim())
+          .filter(Boolean),
+      }),
     });
     setLabel("");
+    setOptionsText("");
     reload();
   }
 
@@ -199,8 +211,17 @@ function QuestionsTab({
           className="rounded-xl border border-gray-200 px-3 py-2"
         >
           <option value="YES_NO">Yes / No</option>
-          <option value="TEXT">Free text</option>
+          <option value="TEXT">Free text / Remark</option>
+          <option value="MCQ">MCQ</option>
         </select>
+        {kind === "MCQ" && (
+          <input
+            value={optionsText}
+            onChange={(e) => setOptionsText(e.target.value)}
+            placeholder="Options, comma separated (e.g. Excellent, Good, Needs work)"
+            className="flex-1 min-w-[260px] rounded-xl border border-gray-200 px-3 py-2"
+          />
+        )}
         <button
           onClick={add}
           className="rounded-xl bg-midnight px-4 py-2 text-white font-semibold flex items-center gap-1"
@@ -231,7 +252,11 @@ function QuestionsTab({
                       {q.label}
                     </span>
                     <span className="ml-2 text-xs text-charcoal/40">
-                      {q.kind === "YES_NO" ? "Yes/No" : "Text"}
+                      {q.kind === "YES_NO"
+                        ? "Yes/No"
+                        : q.kind === "MCQ"
+                          ? `MCQ: ${q.options.join(", ")}`
+                          : "Text"}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">

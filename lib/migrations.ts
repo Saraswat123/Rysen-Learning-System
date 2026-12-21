@@ -640,4 +640,48 @@ export const MIGRATIONS: Migration[] = [
     CREATE INDEX IF NOT EXISTS "DailyReport_branchId_date_idx" ON "DailyReport"("branchId", "date");
     CREATE INDEX IF NOT EXISTS "DailyReport_date_idx" ON "DailyReport"("date");`,
   },
+  {
+    label: "DailyReportAnswerKind.MCQ enum value",
+    check: `SELECT 1 FROM pg_enum WHERE enumlabel = 'MCQ' AND enumtypid = (SELECT oid FROM pg_type WHERE typname = 'DailyReportAnswerKind')`,
+    sql: `ALTER TYPE "DailyReportAnswerKind" ADD VALUE IF NOT EXISTS 'MCQ'`,
+  },
+  {
+    label: "DailyReportQuestion.options column",
+    check: `SELECT 1 FROM information_schema.columns WHERE table_name='DailyReportQuestion' AND column_name='options'`,
+    sql: `ALTER TABLE "DailyReportQuestion" ADD COLUMN IF NOT EXISTS "options" JSONB NOT NULL DEFAULT '[]'`,
+  },
+  // Seed data, not schema — but these are admin-editable defaults the admin
+  // can edit or delete afterwards from Admin → Daily Check-in. Each check
+  // only looks for ANY row of that kind, so an admin who deletes every
+  // default on purpose won't have it silently reseeded.
+  {
+    label: "Seed default daily report subjects (STEM, Computer)",
+    check: `SELECT 1 FROM "DailyReportSubject" LIMIT 1`,
+    sql: `INSERT INTO "DailyReportSubject" ("id", "name", "order") VALUES
+      (md5(random()::text || clock_timestamp()::text), 'STEM', 0),
+      (md5(random()::text || clock_timestamp()::text), 'Computer', 1)`,
+  },
+  {
+    label: "Seed default morning check-in questions",
+    check: `SELECT 1 FROM "DailyReportQuestion" WHERE type = 'MORNING' LIMIT 1`,
+    sql: `INSERT INTO "DailyReportQuestion" ("id", "type", "label", "kind", "order") VALUES
+      (md5(random()::text || clock_timestamp()::text), 'MORNING', 'Resources Ready', 'YES_NO', 0),
+      (md5(random()::text || clock_timestamp()::text), 'MORNING', 'Curriculum Sheet Updated', 'YES_NO', 1),
+      (md5(random()::text || clock_timestamp()::text), 'MORNING', 'Support Required', 'TEXT', 2)`,
+  },
+  {
+    label: "Seed default end-of-day check-out questions",
+    check: `SELECT 1 FROM "DailyReportQuestion" WHERE type = 'END_OF_DAY' LIMIT 1`,
+    sql: `INSERT INTO "DailyReportQuestion" ("id", "type", "label", "kind", "options", "order") VALUES
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'LO Achieved', 'YES_NO', '[]', 0),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Student Engagement', 'MCQ', '["Excellent","Good","Average","Needs Improvement"]', 1),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Photos/Videos Captured', 'YES_NO', '[]', 2),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Curriculum Sheet Updated', 'YES_NO', '[]', 3),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Drive Updated', 'YES_NO', '[]', 4),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Parent Sharing', 'YES_NO', '[]', 5),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Activity Pending', 'YES_NO', '[]', 6),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Support Required', 'YES_NO', '[]', 7),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Class/Chapter Updated', 'YES_NO', '[]', 8),
+      (md5(random()::text || clock_timestamp()::text), 'END_OF_DAY', 'Video Topic Taught — Covered Curriculum', 'YES_NO', '[]', 9)`,
+  },
 ];

@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
     type: DailyReportType;
     label: string;
     kind?: DailyReportAnswerKind;
+    options?: string[];
   };
   if (!body.type || !body.label?.trim()) {
     return NextResponse.json(
@@ -56,6 +57,10 @@ export async function POST(req: NextRequest) {
       type: body.type,
       label: body.label.trim(),
       kind: body.kind ?? DailyReportAnswerKind.YES_NO,
+      options:
+        body.kind === DailyReportAnswerKind.MCQ
+          ? (body.options ?? []).filter((o) => o.trim())
+          : [],
       order: (maxOrder._max.order ?? -1) + 1,
     },
   });

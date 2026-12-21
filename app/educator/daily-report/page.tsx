@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 type ReportType = "MORNING" | "END_OF_DAY";
-type AnswerKind = "YES_NO" | "TEXT";
+type AnswerKind = "YES_NO" | "TEXT" | "MCQ";
 
 interface Subject {
   id: string;
@@ -21,6 +21,7 @@ interface Question {
   id: string;
   label: string;
   kind: AnswerKind;
+  options: string[];
   isActive: boolean;
 }
 interface Lesson {
@@ -202,6 +203,25 @@ function ReportForm({
                     </button>
                   ))}
                 </div>
+              ) : q.kind === "MCQ" ? (
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {q.options.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() =>
+                        setAnswers((prev) => ({ ...prev, [q.id]: opt }))
+                      }
+                      className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
+                        answers[q.id] === opt
+                          ? "bg-teal text-white"
+                          : "bg-gray-100 text-charcoal/60"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
               ) : (
                 <textarea
                   value={answers[q.id] ?? ""}
@@ -274,20 +294,25 @@ export default function DailyReportPage() {
   });
   const [active, setActive] = useState<ReportType | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
-  useEffect(() => {
-    async function load() {
+  async function getJson(url: string) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function load() {
+    setLoadError("");
+    try {
+      const today = new Date().toISOString().slice(0, 10);
       const [s, mq, eq, todays] = await Promise.all([
-        fetch("/api/admin/daily-report-subjects").then((r) => r.json()),
-        fetch(
-          "/api/admin/daily-report-questions?type=MORNING&activeOnly=1",
-        ).then((r) => r.json()),
-        fetch(
+        getJson("/api/admin/daily-report-subjects"),
+        getJson("/api/admin/daily-report-questions?type=MORNING&activeOnly=1"),
+        getJson(
           "/api/admin/daily-report-questions?type=END_OF_DAY&activeOnly=1",
-        ).then((r) => r.json()),
-        fetch(
-          `/api/daily-reports?from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`,
-        ).then((r) => r.json()),
+        ),
+        getJson(`/api/daily-reports?from=${today}&to=${today}`),
       ]);
       setSubjects(s);
       setMorningQuestions(mq);
@@ -299,10 +324,31 @@ export default function DailyReportPage() {
       for (const r of todays as FiledReport[]) byType[r.type] = r;
       setFiled(byType);
       setLoaded(true);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "Failed to load");
     }
+  }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, []);
 
+  if (loadError) {
+    return (
+      <div className="p-8 text-center space-y-3">
+        <p className="text-red-600">
+          Couldn&apos;t load your daily report: {loadError}
+        </p>
+        <button
+          onClick={load}
+          className="rounded-xl bg-midnight px-4 py-2 text-white font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
   if (!loaded) return <div className="p-8 text-charcoal/50">Loading…</div>;
 
   return (

@@ -567,6 +567,7 @@ enum DailyReportType {
 enum DailyReportAnswerKind {
   YES_NO
   TEXT
+  MCQ
 }
 
 // Admin-defined dropdown of subjects/departments ("Computer", "STEM") an
@@ -588,6 +589,7 @@ model DailyReportQuestion {
   type      DailyReportType
   label     String
   kind      DailyReportAnswerKind @default(YES_NO)
+  options   Json                  @default("[]") // string[] — choices when kind = MCQ
   order     Int                   @default(0)
   isActive  Boolean               @default(true)
   createdAt DateTime              @default(now())
