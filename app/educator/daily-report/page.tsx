@@ -194,9 +194,11 @@ function ReportForm({
                         setAnswers((prev) => ({ ...prev, [q.id]: opt }))
                       }
                       className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-                        answers[q.id] === opt
-                          ? "bg-teal text-white"
-                          : "bg-gray-100 text-charcoal/60"
+                        answers[q.id] !== opt
+                          ? "bg-gray-100 text-charcoal/60"
+                          : opt === "No"
+                            ? "bg-red-500 text-white"
+                            : "bg-teal text-white"
                       }`}
                     >
                       {opt}
@@ -253,6 +255,52 @@ function ReportForm({
   );
 }
 
+function formatElapsed(ms: number): string {
+  const totalMin = Math.max(0, Math.floor(ms / 60000));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function ElapsedSince({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  return <>{formatElapsed(now - new Date(since).getTime())}</>;
+}
+
+function DayTimeline({ checkedInAt }: { checkedInAt: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const fmt = (d: Date) =>
+    d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 flex items-center gap-3 text-sm">
+      <div className="flex-1 text-center">
+        <p className="font-semibold text-midnight">
+          {fmt(new Date(checkedInAt))}
+        </p>
+        <p className="text-xs text-charcoal/50">Checked in</p>
+      </div>
+      <div className="flex-1 text-center text-charcoal/40">
+        <p className="font-semibold">
+          {formatElapsed(now.getTime() - new Date(checkedInAt).getTime())}
+        </p>
+        <p className="text-xs">elapsed</p>
+      </div>
+      <div className="flex-1 text-center">
+        <p className="font-semibold text-midnight">{fmt(now)}</p>
+        <p className="text-xs text-charcoal/50">Now — checking out</p>
+      </div>
+    </div>
+  );
+}
+
 function FiledSummary({ report }: { report: FiledReport }) {
   return (
     <div className="rounded-2xl border border-gold/40 bg-gold/5 p-5">
@@ -266,6 +314,11 @@ function FiledSummary({ report }: { report: FiledReport }) {
           })}
         </span>
       </div>
+      {report.type === "MORNING" && (
+        <p className="mt-1 text-sm text-teal font-semibold">
+          Day running — <ElapsedSince since={report.checkedAt} />
+        </p>
+      )}
       {report.subject && (
         <p className="mt-2 text-sm text-charcoal/70">
           Subject: {report.subject.name}
@@ -411,6 +464,9 @@ export default function DailyReportPage() {
       )}
 
       {filed.END_OF_DAY && <FiledSummary report={filed.END_OF_DAY} />}
+      {active === "END_OF_DAY" && !filed.END_OF_DAY && filed.MORNING && (
+        <DayTimeline checkedInAt={filed.MORNING.checkedAt} />
+      )}
       {active === "END_OF_DAY" && !filed.END_OF_DAY && (
         <ReportForm
           type="END_OF_DAY"
