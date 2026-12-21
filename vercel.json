@@ -9,6 +9,10 @@
     {
       "path": "/api/admin/weekly-digest",
       "schedule": "30 12 * * 0"
+    },
+    {
+      "path": "/api/admin/daily-reports/weekly-summary",
+      "schedule": "0 4 * * 1"
     }
   ]
 }

@@ -31,6 +31,7 @@ model Branch {
   resources       Resource[]
   programs        Program[]        @relation("ProgramBranches")
   studentPrograms StudentProgram[]
+  dailyReports    DailyReport[]
 }
 
 model Resource {
@@ -117,6 +118,8 @@ model User {
   groupMessages          GroupMessage[]
   ratings                EducatorRating[]      @relation("RatedEducator")
   ratingsGiven           EducatorRating[]      @relation("RatingCreator")
+  dailyReports           DailyReport[]         @relation("DailyReportEducator")
+  dailyReportsEdited     DailyReport[]         @relation("DailyReportEditor")
 
   @@index([branchId, role])
 }
@@ -554,4 +557,68 @@ model RateLimit {
   key     String   @id
   count   Int
   resetAt DateTime
+}
+
+enum DailyReportType {
+  MORNING
+  END_OF_DAY
+}
+
+enum DailyReportAnswerKind {
+  YES_NO
+  TEXT
+}
+
+// Admin-defined dropdown of subjects/departments ("Computer", "STEM") an
+// educator picks when filing a daily report — replaces typing it free-text
+// in WhatsApp every day.
+model DailyReportSubject {
+  id        String        @id @default(cuid())
+  name      String
+  isActive  Boolean       @default(true)
+  order     Int           @default(0)
+  createdAt DateTime      @default(now())
+  reports   DailyReport[]
+}
+
+// Admin-defined question bank per report type (Morning / End-of-Day), same
+// pattern as RatingCriterion — editable without a code change.
+model DailyReportQuestion {
+  id        String                @id @default(cuid())
+  type      DailyReportType
+  label     String
+  kind      DailyReportAnswerKind @default(YES_NO)
+  order     Int                   @default(0)
+  isActive  Boolean               @default(true)
+  createdAt DateTime              @default(now())
+}
+
+// One submission = one check-in (MORNING) or check-out (END_OF_DAY) for one
+// educator on one calendar day. `date` is the server's date at submission
+// time — never a field the educator can set or edit, so a past day can't be
+// backfilled or changed. `answers` snapshots {questionId: value} at submit
+// time so a later edit to the question bank doesn't rewrite old answers.
+model DailyReport {
+  id          String                @id @default(cuid())
+  type        DailyReportType
+  date        DateTime              @db.Date
+  educatorId  String
+  educator    User                  @relation("DailyReportEducator", fields: [educatorId], references: [id], onDelete: Cascade)
+  branchId    String?
+  branch      Branch?               @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  subjectId   String?
+  subject     DailyReportSubject?   @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  lessons     Json                  @default("[]") // [{ grade: string, text: string }]
+  answers     Json                  @default("{}") // { [questionId]: string | boolean }
+  checkedAt   DateTime              @default(now())
+  latitude    Float?
+  longitude   Float?
+  editedById  String?
+  editedBy    User?                 @relation("DailyReportEditor", fields: [editedById], references: [id], onDelete: SetNull)
+  editedAt    DateTime?
+  createdAt   DateTime              @default(now())
+
+  @@unique([educatorId, date, type])
+  @@index([branchId, date])
+  @@index([date])
 }

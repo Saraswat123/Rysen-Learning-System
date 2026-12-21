@@ -583,4 +583,61 @@ export const MIGRATIONS: Migration[] = [
       WHERE st."branchId" IS NOT NULL
       ON CONFLICT DO NOTHING`,
   },
+  {
+    label: "DailyReportType / DailyReportAnswerKind enums",
+    check: `SELECT 1 FROM pg_type WHERE typname = 'DailyReportType'`,
+    sql: `DO $$ BEGIN
+      CREATE TYPE "DailyReportType" AS ENUM ('MORNING', 'END_OF_DAY');
+    EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+    DO $$ BEGIN
+      CREATE TYPE "DailyReportAnswerKind" AS ENUM ('YES_NO', 'TEXT');
+    EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+  },
+  {
+    label: "DailyReportSubject table",
+    check: `SELECT 1 FROM information_schema.tables WHERE table_name='DailyReportSubject'`,
+    sql: `CREATE TABLE IF NOT EXISTS "DailyReportSubject" (
+      "id" TEXT PRIMARY KEY,
+      "name" TEXT NOT NULL,
+      "isActive" BOOLEAN NOT NULL DEFAULT true,
+      "order" INTEGER NOT NULL DEFAULT 0,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+  },
+  {
+    label: "DailyReportQuestion table",
+    check: `SELECT 1 FROM information_schema.tables WHERE table_name='DailyReportQuestion'`,
+    sql: `CREATE TABLE IF NOT EXISTS "DailyReportQuestion" (
+      "id" TEXT PRIMARY KEY,
+      "type" "DailyReportType" NOT NULL,
+      "label" TEXT NOT NULL,
+      "kind" "DailyReportAnswerKind" NOT NULL DEFAULT 'YES_NO',
+      "order" INTEGER NOT NULL DEFAULT 0,
+      "isActive" BOOLEAN NOT NULL DEFAULT true,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
+  },
+  {
+    label: "DailyReport table",
+    check: `SELECT 1 FROM information_schema.tables WHERE table_name='DailyReport'`,
+    sql: `CREATE TABLE IF NOT EXISTS "DailyReport" (
+      "id" TEXT PRIMARY KEY,
+      "type" "DailyReportType" NOT NULL,
+      "date" DATE NOT NULL,
+      "educatorId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
+      "branchId" TEXT REFERENCES "Branch"("id") ON DELETE SET NULL,
+      "subjectId" TEXT REFERENCES "DailyReportSubject"("id") ON DELETE SET NULL,
+      "lessons" JSONB NOT NULL DEFAULT '[]',
+      "answers" JSONB NOT NULL DEFAULT '{}',
+      "checkedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "latitude" DOUBLE PRECISION,
+      "longitude" DOUBLE PRECISION,
+      "editedById" TEXT REFERENCES "User"("id") ON DELETE SET NULL,
+      "editedAt" TIMESTAMP(3),
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "DailyReport_educatorId_date_type_key" UNIQUE ("educatorId", "date", "type")
+    );
+    CREATE INDEX IF NOT EXISTS "DailyReport_branchId_date_idx" ON "DailyReport"("branchId", "date");
+    CREATE INDEX IF NOT EXISTS "DailyReport_date_idx" ON "DailyReport"("date");`,
+  },
 ];
